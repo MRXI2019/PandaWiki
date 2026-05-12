@@ -109,7 +109,7 @@ const Footer = React.memo(
                     {footerSetting?.brand_logo && (
                       <img
                         src={footerSetting.brand_logo}
-                        alt='PandaWiki'
+                        alt='CyberServal Wiki'
                         height={24}
                       />
                     )}
@@ -332,10 +332,6 @@ const Footer = React.memo(
                   color: alpha(theme.palette.text.primary, 0.3),
                 })}
               >
-                <Link
-                  href={'https://pandawiki.docs.baizhi.cloud/'}
-                  target='_blank'
-                >
                   <Stack
                     direction={'row'}
                     alignItems={'center'}
@@ -345,7 +341,7 @@ const Footer = React.memo(
                     }}
                   >
                     <Box>{decodeBase64(PROJECT_NAME)}</Box>
-                    <img src={logo} alt='PandaWiki' width={0} height={0} />
+                    <img src={logo} alt='CyberServal Wiki' width={0} height={0} />
                   </Stack>
                 </Link>
               </Stack>
@@ -484,7 +480,7 @@ const Footer = React.memo(
                     {footerSetting?.brand_logo && (
                       <img
                         src={footerSetting.brand_logo}
-                        alt='PandaWiki'
+                        alt='CyberServal Wiki'
                         height={36}
                       />
                     )}
@@ -757,25 +753,20 @@ const Footer = React.memo(
                         color: alpha(theme.palette.text.primary, 0.5),
                       })}
                     >
-                      <Link
-                        href={'https://pandawiki.docs.baizhi.cloud/'}
-                        target='_blank'
+                      <Stack
+                        direction={'row'}
+                        alignItems={'center'}
+                        gap={0.5}
+                        sx={{
+                          cursor: 'pointer',
+                          '&:hover': {
+                            color: 'primary.main',
+                          },
+                        }}
                       >
-                        <Stack
-                          direction={'row'}
-                          alignItems={'center'}
-                          gap={0.5}
-                          sx={{
-                            cursor: 'pointer',
-                            '&:hover': {
-                              color: 'primary.main',
-                            },
-                          }}
-                        >
-                          <Box>{decodeBase64(PROJECT_NAME)}</Box>
-                          <img src={logo} alt='PandaWiki' width={0} />
-                        </Stack>
-                      </Link>
+                        <Box>{decodeBase64(PROJECT_NAME)}</Box>
+                        <img src={logo} alt='CyberServal Wiki' width={0} />
+                      </Stack>
                     </Stack>
                   </>
                 )}

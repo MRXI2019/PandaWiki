@@ -4,7 +4,6 @@ import { ModelProvider } from '@/constant/enums';
 import {
   postApiV1ModelSwitchMode,
   putApiV1Model,
-  getApiV1ModelModeSetting,
 } from '@/request/Model';
 import { GithubComChaitinPandaWikiDomainModelListItem } from '@/request/types';
 import { addOpacityToColor } from '@/utils';
@@ -14,9 +13,6 @@ import {
   Button,
   Stack,
   Switch,
-  Radio,
-  RadioGroup,
-  FormControlLabel,
   useTheme,
 } from '@mui/material';
 import LottieIcon from '../../LottieIcon';
@@ -34,7 +30,6 @@ import {
   convertLocalModelToUIModel,
   modelService,
 } from '@/services/modelService';
-import AutoModelConfig, { AutoModelConfigRef } from './AutoModelConfig';
 
 const ModelModal = lazy(() =>
   import('@ctzhian/modelkit').then(
@@ -43,7 +38,6 @@ const ModelModal = lazy(() =>
 );
 
 export interface ModelConfigRef {
-  getAutoConfigFormData: () => { apiKey: string; selectedModel: string } | null;
   handleClose: () => void;
   onSubmit: () => Promise<void>;
 }
@@ -73,19 +67,11 @@ const ModelConfig = forwardRef<ModelConfigRef, ModelConfigProps>(
       analysisModelData,
       analysisVLModelData,
       getModelList,
-      autoSwitchToAutoMode = false,
-      hideDocumentationHint = false,
       showTip = false,
       showSaveBtn = true,
     } = props;
 
-    const [autoConfigMode, setAutoConfigMode] = useState(false);
-    const [hasAutoSwitched, setHasAutoSwitched] = useState(false);
-    const [tempMode, setTempMode] = useState<'auto' | 'manual'>('manual');
-    const [savedMode, setSavedMode] = useState<'auto' | 'manual'>('manual');
     const [isSaving, setIsSaving] = useState(false);
-    const [initialApiKey, setInitialApiKey] = useState('');
-    const [initialChatModel, setInitialChatModel] = useState('');
     const [hasConfigChanged, setHasConfigChanged] = useState(false);
 
     const [modelData, setModelData] = useState<Record<string, any>>({
@@ -97,8 +83,6 @@ const ModelConfig = forwardRef<ModelConfigRef, ModelConfigProps>(
     });
 
     const cacheModelData = useRef<Record<string, any>>({});
-
-    const autoConfigRef = useRef<AutoModelConfigRef>(null);
 
     const [addOpen, setAddOpen] = useState(false);
     const [addType, setAddType] = useState<
@@ -146,56 +130,10 @@ const ModelConfig = forwardRef<ModelConfigRef, ModelConfigProps>(
       return forceUseOriginalHost() ? baseUrl : `${baseUrl}/v1`;
     };
 
-    // 组件挂载时,获取当前配置
-    useEffect(() => {
-      const fetchModeSetting = async () => {
-        try {
-          const setting = await getApiV1ModelModeSetting();
-          if (setting) {
-            const isAuto = setting.mode === 'auto';
-            const mode = setting.mode as 'auto' | 'manual';
-            setAutoConfigMode(isAuto);
-            setTempMode(mode);
-            setSavedMode(mode);
-
-            // 保存 API Key 和 Chat Model
-            if (setting.auto_mode_api_key) {
-              setInitialApiKey(setting.auto_mode_api_key);
-            }
-            if (setting.chat_model) {
-              setInitialChatModel(setting.chat_model);
-            }
-          }
-        } catch (err) {
-          console.error('获取模型配置失败:', err);
-        }
-      };
-      fetchModeSetting();
-    }, []);
-
-    // 如果需要自动切换到自动配置模式
-    useEffect(() => {
-      const switchToAutoMode = async () => {
-        if (autoSwitchToAutoMode && !hasAutoSwitched) {
-          try {
-            await postApiV1ModelSwitchMode({ mode: 'auto' });
-            setAutoConfigMode(true);
-            setTempMode('auto');
-            setSavedMode('auto');
-            setHasAutoSwitched(true);
-            getModelList();
-          } catch (err) {
-            console.error('切换到自动配置模式失败:', err);
-          }
-        }
-      };
-      switchToAutoMode();
-    }, [autoSwitchToAutoMode, hasAutoSwitched, getModelList]);
-
     // 处理关闭弹窗
     const handleCloseModal = () => {
       // 判断是否有未应用的更改
-      const hasUnappliedChanges = tempMode !== savedMode || hasConfigChanged;
+      const hasUnappliedChanges = hasConfigChanged;
 
       if (hasUnappliedChanges) {
         Modal.confirm({
@@ -214,12 +152,6 @@ const ModelConfig = forwardRef<ModelConfigRef, ModelConfigProps>(
 
     // 暴露方法给父组件
     useImperativeHandle(ref, () => ({
-      getAutoConfigFormData: () => {
-        if (autoConfigMode && autoConfigRef.current) {
-          return autoConfigRef.current.getFormData();
-        }
-        return null;
-      },
       onSubmit: handleSave,
       handleClose: handleCloseModal,
     }));
@@ -245,14 +177,12 @@ const ModelConfig = forwardRef<ModelConfigRef, ModelConfigProps>(
         return await performSave();
       }
 
-      if (tempMode !== savedMode || hasConfigChanged) {
-        // 检测是否切换了模式
-        const isModeChanged = tempMode !== savedMode;
+      if (hasConfigChanged) {
         // 检测向量模型是否变更 (比较 provider + model 组合)
         const isEmbeddingModelChanged = !!cacheModelData.current['embedding'];
 
-        // 如果切换了模式或修改了向量模型,需要确认
-        if (isModeChanged || isEmbeddingModelChanged) {
+        // 如果修改了向量模型,需要确认
+        if (isEmbeddingModelChanged) {
           Modal.confirm({
             title: '确认操作',
             content: '此操作会触发重新学习，请确认是否继续？',
@@ -274,42 +204,16 @@ const ModelConfig = forwardRef<ModelConfigRef, ModelConfigProps>(
 
       try {
         const requestData: {
-          mode: 'auto' | 'manual';
-          auto_mode_api_key?: string;
-          chat_model?: string;
+          mode: 'manual';
         } = {
-          mode: tempMode,
+          mode: 'manual',
         };
 
-        // 如果是自动模式，获取用户输入的 API Key 和 model
-        if (tempMode === 'auto' && autoConfigRef.current) {
-          const formData = autoConfigRef.current.getFormData();
-          if (formData) {
-            requestData.auto_mode_api_key = formData.apiKey;
-            requestData.chat_model = formData.selectedModel;
-          }
-        }
-
         await postApiV1ModelSwitchMode(requestData);
-        setSavedMode(tempMode);
-        setAutoConfigMode(tempMode === 'auto');
         setHasConfigChanged(false); // 重置变更标记
 
-        // 更新保存的初始值
-        if (tempMode === 'auto' && autoConfigRef.current) {
-          const formData = autoConfigRef.current.getFormData();
-          if (formData) {
-            setInitialApiKey(formData.apiKey);
-            setInitialChatModel(formData.selectedModel);
-          }
-        }
-
         if (showSaveBtn && modelConfigList.length === 0) {
-          message.success(
-            tempMode === 'auto'
-              ? '已切换为自动配置模式'
-              : '已切换为手动配置模式',
-          );
+          message.success('已切换为手动配置模式');
         }
         cacheModelData.current = {};
         await getModelList(); // 刷新模型列表
@@ -397,29 +301,14 @@ const ModelConfig = forwardRef<ModelConfigRef, ModelConfigProps>(
               模型配置
             </Box>
             <Stack gap={1} direction='row' alignItems='center'>
-              <RadioGroup
-                row
-                value={tempMode}
-                onChange={e => {
-                  const newMode = e.target.value as 'auto' | 'manual';
-                  setTempMode(newMode);
-                  // 立即切换显示的组件
-                  setAutoConfigMode(newMode === 'auto');
-                  // 切换模式时重置变更标记
-                  setHasConfigChanged(false);
+              <Box
+                sx={{
+                  fontSize: 14,
+                  color: 'text.primary',
                 }}
               >
-                <FormControlLabel
-                  value='auto'
-                  control={<Radio size='small' />}
-                  label='自动配置'
-                />
-                <FormControlLabel
-                  value='manual'
-                  control={<Radio size='small' />}
-                  label='手动配置'
-                />
-              </RadioGroup>
+                手动配置
+              </Box>
               {showSaveBtn && (
                 <Box
                   sx={{
@@ -440,12 +329,12 @@ const ModelConfig = forwardRef<ModelConfigRef, ModelConfigProps>(
                   >
                     提示：
                   </Box>
-                  切换配置模式或修改向量模型会触发重新学习
+                  修改向量模型会触发重新学习
                 </Box>
               )}
             </Stack>
           </Box>
-          {(tempMode !== savedMode || hasConfigChanged) && showSaveBtn && (
+          {hasConfigChanged && showSaveBtn && (
             <Button
               variant='contained'
               size='small'
@@ -457,18 +346,9 @@ const ModelConfig = forwardRef<ModelConfigRef, ModelConfigProps>(
             </Button>
           )}
         </Box>
-        {autoConfigMode ? (
-          <AutoModelConfig
-            ref={autoConfigRef}
-            showTip={showTip}
-            initialApiKey={initialApiKey}
-            initialChatModel={initialChatModel}
-            onDataChange={() => setHasConfigChanged(true)}
-          />
-        ) : (
-          <>
-            {/* Chat */}
-            <Card
+        <>
+          {/* Chat */}
+          <Card
               sx={{
                 flex: 1,
                 p: 2,
@@ -631,32 +511,22 @@ const ModelConfig = forwardRef<ModelConfigRef, ModelConfigProps>(
                       >
                         必填配置
                       </Box>
-                      {!hideDocumentationHint && (
-                        <>
-                          <Stack
-                            alignItems={'center'}
-                            justifyContent={'center'}
-                            sx={{ width: 22, height: 22, cursor: 'pointer' }}
-                          >
-                            <LottieIcon
-                              id='warning'
-                              src={ErrorJSON}
-                              style={{ width: 20, height: 20 }}
-                            />
-                          </Stack>
-                          <Box sx={{ color: 'error.main', fontSize: 12 }}>
-                            未配置无法使用，如果没有可用模型，可参考&nbsp;
-                            <Box
-                              component={'a'}
-                              sx={{ color: 'primary.main', cursor: 'pointer' }}
-                              href='https://pandawiki.docs.baizhi.cloud/node/01973ffe-e1bc-7165-9a71-e7aa461c05ea'
-                              target='_blank'
-                            >
-                              文档
-                            </Box>
-                          </Box>
-                        </>
-                      )}
+                      <>
+                        <Stack
+                          alignItems={'center'}
+                          justifyContent={'center'}
+                          sx={{ width: 22, height: 22, cursor: 'pointer' }}
+                        >
+                          <LottieIcon
+                            id='warning'
+                            src={ErrorJSON}
+                            style={{ width: 20, height: 20 }}
+                          />
+                        </Stack>
+                        <Box sx={{ color: 'error.main', fontSize: 12 }}>
+                          未配置无法使用
+                        </Box>
+                      </>
                     </Stack>
                   )}
                 </Box>
@@ -843,32 +713,22 @@ const ModelConfig = forwardRef<ModelConfigRef, ModelConfigProps>(
                       >
                         必填配置
                       </Box>
-                      {!hideDocumentationHint && (
-                        <>
-                          <Stack
-                            alignItems={'center'}
-                            justifyContent={'center'}
-                            sx={{ width: 22, height: 22, cursor: 'pointer' }}
-                          >
-                            <LottieIcon
-                              id='warning'
-                              src={ErrorJSON}
-                              style={{ width: 20, height: 20 }}
-                            />
-                          </Stack>
-                          <Box sx={{ color: 'error.main', fontSize: 12 }}>
-                            未配置无法使用，如果没有可用模型，可参考&nbsp;
-                            <Box
-                              component={'a'}
-                              sx={{ color: 'primary.main', cursor: 'pointer' }}
-                              href='https://pandawiki.docs.baizhi.cloud/node/01973ffe-e1bc-7165-9a71-e7aa461c05ea'
-                              target='_blank'
-                            >
-                              文档
-                            </Box>
-                          </Box>
-                        </>
-                      )}
+                      <>
+                        <Stack
+                          alignItems={'center'}
+                          justifyContent={'center'}
+                          sx={{ width: 22, height: 22, cursor: 'pointer' }}
+                        >
+                          <LottieIcon
+                            id='warning'
+                            src={ErrorJSON}
+                            style={{ width: 20, height: 20 }}
+                          />
+                        </Stack>
+                        <Box sx={{ color: 'error.main', fontSize: 12 }}>
+                          未配置无法使用
+                        </Box>
+                      </>
                     </Stack>
                   )}
                 </Box>
@@ -1050,32 +910,22 @@ const ModelConfig = forwardRef<ModelConfigRef, ModelConfigProps>(
                       >
                         必填配置
                       </Box>
-                      {!hideDocumentationHint && (
-                        <>
-                          <Stack
-                            alignItems={'center'}
-                            justifyContent={'center'}
-                            sx={{ width: 22, height: 22, cursor: 'pointer' }}
-                          >
-                            <LottieIcon
-                              id='warning'
-                              src={ErrorJSON}
-                              style={{ width: 20, height: 20 }}
-                            />
-                          </Stack>
-                          <Box sx={{ color: 'error.main', fontSize: 12 }}>
-                            未配置无法使用，如果没有可用模型，可参考&nbsp;
-                            <Box
-                              component={'a'}
-                              sx={{ color: 'primary.main', cursor: 'pointer' }}
-                              href='https://pandawiki.docs.baizhi.cloud/node/01973ffe-e1bc-7165-9a71-e7aa461c05ea'
-                              target='_blank'
-                            >
-                              文档
-                            </Box>
-                          </Box>
-                        </>
-                      )}
+                      <>
+                        <Stack
+                          alignItems={'center'}
+                          justifyContent={'center'}
+                          sx={{ width: 22, height: 22, cursor: 'pointer' }}
+                        >
+                          <LottieIcon
+                            id='warning'
+                            src={ErrorJSON}
+                            style={{ width: 20, height: 20 }}
+                          />
+                        </Stack>
+                        <Box sx={{ color: 'error.main', fontSize: 12 }}>
+                          未配置无法使用
+                        </Box>
+                      </>
                     </Stack>
                   )}
                 </Box>
@@ -1257,32 +1107,22 @@ const ModelConfig = forwardRef<ModelConfigRef, ModelConfigProps>(
                       >
                         必填配置
                       </Box>
-                      {!hideDocumentationHint && (
-                        <>
-                          <Stack
-                            alignItems={'center'}
-                            justifyContent={'center'}
-                            sx={{ width: 22, height: 22, cursor: 'pointer' }}
-                          >
-                            <LottieIcon
-                              id='warning'
-                              src={ErrorJSON}
-                              style={{ width: 20, height: 20 }}
-                            />
-                          </Stack>
-                          <Box sx={{ color: 'error.main', fontSize: 12 }}>
-                            未配置无法使用，如果没有可用模型，可参考&nbsp;
-                            <Box
-                              component={'a'}
-                              sx={{ color: 'primary.main', cursor: 'pointer' }}
-                              href='https://pandawiki.docs.baizhi.cloud/node/01973ffe-e1bc-7165-9a71-e7aa461c05ea'
-                              target='_blank'
-                            >
-                              文档
-                            </Box>
-                          </Box>
-                        </>
-                      )}
+                      <>
+                        <Stack
+                          alignItems={'center'}
+                          justifyContent={'center'}
+                          sx={{ width: 22, height: 22, cursor: 'pointer' }}
+                        >
+                          <LottieIcon
+                            id='warning'
+                            src={ErrorJSON}
+                            style={{ width: 20, height: 20 }}
+                          />
+                        </Stack>
+                        <Box sx={{ color: 'error.main', fontSize: 12 }}>
+                          未配置无法使用
+                        </Box>
+                      </>
                     </Stack>
                   )}
                 </Box>
@@ -1485,8 +1325,7 @@ const ModelConfig = forwardRef<ModelConfigRef, ModelConfigProps>(
                 </Button>
               </Stack>
             </Card>
-          </>
-        )}
+        </>
         {addOpen && (
           <Suspense fallback={null}>
             <ModelModal
@@ -1516,7 +1355,6 @@ const ModelConfig = forwardRef<ModelConfigRef, ModelConfigProps>(
               language='zh-CN'
               messageComponent={message}
               is_close_model_remark={true}
-              addingModelTutorialURL='https://pandawiki.docs.baizhi.cloud/node/019a160d-0528-736a-b88e-32a2d1207f3e'
             />
           </Suspense>
         )}

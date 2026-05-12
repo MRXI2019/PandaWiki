@@ -393,20 +393,11 @@ func (r *KnowledgeBaseRepository) CreateKnowledgeBase(ctx context.Context, maxKB
 				Btns: []any{
 					AppBtn{
 						ID:       uuid.New().String(),
-						Icon:     domain.DefaultGitHubIconB64,
-						ShowIcon: true,
-						Target:   "_blank",
-						Text:     "GitHub",
-						URL:      "https://ly.safepoint.cloud/XEyeWqL",
-						Variant:  "contained",
-					},
-					AppBtn{
-						ID:       uuid.New().String(),
 						Icon:     "",
 						ShowIcon: false,
 						Target:   "_blank",
-						Text:     "PandaWiki",
-						URL:      "https://pandawiki.docs.baizhi.cloud",
+						Text:     "CyberServal Wiki",
+						URL:      "https://cyberserval.cn",
 						Variant:  "outlined",
 					},
 				},
