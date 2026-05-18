@@ -18,15 +18,7 @@ const Step3Import: React.FC<Step3ImportProps> = ({ ref }) => {
       const list = (res || []) as Array<{ nav_id?: string }>;
       nav_id = list?.[0]?.nav_id || '';
     }
-    return Promise.all(
-      INIT_DOC_DATA.map(item => {
-        return postApiV1Node({
-          ...item,
-          kb_id,
-          nav_id: nav_id || '',
-        });
-      }),
-    );
+    return Promise.resolve([]);
   };
 
   useImperativeHandle(ref, () => ({

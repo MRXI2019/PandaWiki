@@ -332,18 +332,17 @@ const Footer = React.memo(
                   color: alpha(theme.palette.text.primary, 0.3),
                 })}
               >
-                  <Stack
-                    direction={'row'}
-                    alignItems={'center'}
-                    gap={0.5}
-                    sx={{
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <Box>{decodeBase64(PROJECT_NAME)}</Box>
-                    <img src={logo} alt='CyberServal Wiki' width={0} height={0} />
-                  </Stack>
-                </Link>
+                <Stack
+                  direction={'row'}
+                  alignItems={'center'}
+                  gap={0.5}
+                  sx={{
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Box>{decodeBase64(PROJECT_NAME)}</Box>
+                  <img src={logo} alt='CyberServal Wiki' width={0} height={0} />
+                </Stack>
               </Stack>
             )}
           </Box>

@@ -1,7 +1,7 @@
 import { ConstsHomePageSetting } from '@/request/types';
 import { getBasePath } from '@/utils/getBasePath';
 
-export const INIT_DOC_DATA = [] as const;
+export const INIT_DOC_DATA: object[] = [];
 
 export const INIT_LADING_DATA = {
   title: 'CyberServal Wiki',
